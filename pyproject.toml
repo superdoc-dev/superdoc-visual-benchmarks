@@ -30,4 +30,5 @@ packages = ["src/superdoc_benchmark"]
 [tool.uv]
 dev-dependencies = [
     "pyinstaller>=6.0",
+    "pytest>=8.0",
 ]

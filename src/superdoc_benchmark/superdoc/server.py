@@ -77,8 +77,8 @@ def start_vite_server(
         cwd=str(workspace),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
+        # Unbuffered, so select() below sees every line readline() has not returned.
+        bufsize=0,
         preexec_fn=os.setsid if hasattr(os, "setsid") else None,
     )
     atexit.register(_terminate_process, proc)
@@ -95,7 +95,7 @@ def start_vite_server(
         ready, _, _ = select.select([proc.stdout], [], [], 0.25)
         if not ready:
             continue
-        line = proc.stdout.readline()
+        line = proc.stdout.readline().decode("utf-8", errors="replace")
         if not line:
             continue
         if verbose:
