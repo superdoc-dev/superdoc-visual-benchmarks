@@ -116,6 +116,15 @@ LAYOUT_READY_SCRIPT = """() => {
            window.__superdocFontsReady === true;
 }"""
 
+# SuperDoc 2.x can mount only the pages near the viewport, so its page count comes
+# from the layout. 1.x has no pageMetrics and mounts every page.
+PAGE_COUNT_SCRIPT = """(selector) => {
+    const metrics = window.__superdocInstance?.activeEditor?.pageMetrics;
+    return metrics
+        ? { count: metrics.getSnapshot().pages.length, indexed: true }
+        : { count: document.querySelectorAll(selector).length, indexed: false };
+}"""
+
 
 def build_hide_css(selectors: list[str]) -> str:
     """Build CSS to hide elements.
@@ -298,17 +307,19 @@ def capture_superdoc_pages(
         page.wait_for_timeout(PAGE_SETTLE_MS)
 
         # Count pages
-        page_count = page.evaluate(
-            "(selector) => document.querySelectorAll(selector).length",
-            PAGE_SELECTOR,
-        )
+        pages = page.evaluate(PAGE_COUNT_SCRIPT, PAGE_SELECTOR)
+        page_count = pages["count"]
 
         if page_count == 0:
             raise RuntimeError("SuperDoc rendered 0 pages")
 
         # Screenshot each page
         for idx in range(page_count):
-            locator = page.locator(PAGE_SELECTOR).nth(idx)
+            if pages["indexed"]:
+                # Scrolling to one page mounts the next.
+                locator = page.locator(f'{PAGE_SELECTOR}[data-page-index="{idx}"]')
+            else:
+                locator = page.locator(PAGE_SELECTOR).nth(idx)
 
             try:
                 locator.scroll_into_view_if_needed(timeout=PAGE_TIMEOUT_MS)

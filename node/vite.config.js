@@ -15,6 +15,8 @@ export default defineConfig({
   root: harnessRoot,
   plugins: [vue(), nodePolyfills()],
   cacheDir,
+  // Vite cannot serve the worker of a pre-bundled SuperDoc 2.x.
+  optimizeDeps: { exclude: [superdocPackage] },
   resolve: {
     alias: {
       superdoc: superdocPackage,

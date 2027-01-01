@@ -161,7 +161,7 @@ uv sync
 uv run superdoc-benchmark
 ```
 
-**Run the tests** (installs the latest SuperDoc and a 1.x release from npm; does not need Word):
+**Run the tests** (installs the latest SuperDoc and older 2.x and 1.x releases from npm; does not need Word):
 
 ```bash
 uv run pytest

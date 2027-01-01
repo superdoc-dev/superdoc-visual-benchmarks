@@ -24,11 +24,16 @@ RELATIONSHIPS = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>"""
 
-DOCUMENT = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+PAGE_COUNT = 6
+
+PARAGRAPHS = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'.join(
+    f"<w:p><w:r><w:t>Page {number}</w:t></w:r></w:p>" for number in range(1, PAGE_COUNT + 1)
+)
+
+DOCUMENT = f"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>
-    <w:p><w:r><w:t>First page</w:t></w:r></w:p>
-    <w:p><w:r><w:br w:type="page"/></w:r><w:r><w:t>Second page</w:t></w:r></w:p>
+    {PARAGRAPHS}
     <w:sectPr>
       <w:pgSz w:w="12240" w:h="15840"/>
       <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>
@@ -38,8 +43,8 @@ DOCUMENT = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 
 
 @pytest.fixture
-def two_page_docx(tmp_path: Path) -> Path:
-    path = tmp_path / "two-pages.docx"
+def docx_path(tmp_path: Path) -> Path:
+    path = tmp_path / "pages.docx"
     with zipfile.ZipFile(path, "w") as docx:
         docx.writestr("[Content_Types].xml", CONTENT_TYPES)
         docx.writestr("_rels/.rels", RELATIONSHIPS)
@@ -47,10 +52,11 @@ def two_page_docx(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("superdoc_version", ["latest", "1.44.3"])
+# 2.25.0 mounts only the pages near the viewport.
+@pytest.mark.parametrize("superdoc_version", ["latest", "2.25.0", "1.44.3"])
 def test_captures_every_page(
     superdoc_version: str,
-    two_page_docx: Path,
+    docx_path: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -58,9 +64,10 @@ def test_captures_every_page(
     version.install_superdoc_version(superdoc_version)
 
     output_dir = tmp_path / "pages"
-    result = capture.capture_single_document(two_page_docx, output_dir)
+    result = capture.capture_single_document(docx_path, output_dir)
 
-    assert result["page_count"] == 2
-    for name in ("page_0001.png", "page_0002.png"):
+    assert result["page_count"] == PAGE_COUNT
+    for number in range(1, PAGE_COUNT + 1):
+        name = f"page_{number:04d}.png"
         with Image.open(output_dir / name) as image:
             assert np.asarray(image.convert("L")).min() < 128, f"{name} is blank"
