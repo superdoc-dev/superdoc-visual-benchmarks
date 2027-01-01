@@ -23,6 +23,9 @@ import "./style.css";
 /** @type {SuperDoc|null} */
 let editor = null;
 
+/** @type {(() => void)|null} */
+let unsubscribeLayout = null;
+
 /** @type {HTMLInputElement} */
 const fileInput = document.getElementById("fileInput");
 
@@ -82,6 +85,8 @@ const updateStatus = (text) => {
  * Destroy the current SuperDoc editor instance.
  */
 const destroyEditor = () => {
+  unsubscribeLayout?.();
+  unsubscribeLayout = null;
   if (editor?.destroy) {
     editor.destroy();
   }
@@ -89,9 +94,22 @@ const destroyEditor = () => {
 };
 
 /**
- * Force a layout recalculation.
+ * Mark a SuperDoc 2.x layout update. An empty page list means nothing is painted yet.
+ */
+const markPagesUpdated = (snapshot) => {
+  if (snapshot.pages.length > 0) markLayoutUpdated();
+};
+
+/**
+ * Force a layout recalculation. SuperDoc 2.x lays out again by itself when fonts
+ * load, so there this only restarts the wait for a stable layout.
  */
 const forceLayout = () => {
+  const pageMetrics = editor?.activeEditor?.pageMetrics;
+  if (pageMetrics) {
+    markPagesUpdated(pageMetrics.getSnapshot());
+    return;
+  }
   const presentation = editor?.activeEditor?.presentationEditor;
   if (!presentation?.setZoom) return;
   const zoom = presentation.getLayoutOptions?.().zoom ?? 1;
@@ -100,9 +118,16 @@ const forceLayout = () => {
 };
 
 /**
- * Bind event listeners to SuperDoc layout engine updates.
+ * Bind event listeners to SuperDoc layout engine updates: activeEditor.pageMetrics
+ * in 2.x, activeEditor.presentationEditor in 1.x.
  */
 const bindLayoutEvents = () => {
+  const pageMetrics = editor?.activeEditor?.pageMetrics;
+  if (pageMetrics) {
+    unsubscribeLayout = pageMetrics.subscribe(markPagesUpdated);
+    markPagesUpdated(pageMetrics.getSnapshot());
+    return;
+  }
   const presentation = editor?.activeEditor?.presentationEditor;
   if (!presentation?.onLayoutUpdated) return;
   presentation.onLayoutUpdated(markLayoutUpdated);
